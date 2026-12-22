@@ -51,7 +51,8 @@ class SkinCalculator:
         c = self._coeff(phasing)
 
         # (13-5)/(13-4): effective wellbore radius & horizontal (plane-flow) skin
-        rw_eff = Lp if abs(phasing) < 1e-6 else c["a"] * (rw_ft + Lp)
+        # PERD rework: Karakas and Tariq give rw' = Lp/4 at 0 degrees, not Lp.
+        rw_eff = Lp / 4.0 if abs(phasing) < 1e-6 else c["a"] * (rw_ft + Lp)
         SH = float(np.log(rw_ft / max(rw_eff, 1e-9)))
 
         # (13-6)/(13-7): dimensionless vertical spacing & perforation radius

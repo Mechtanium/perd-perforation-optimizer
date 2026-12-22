@@ -1,131 +1,98 @@
-# PerfoSim Pro v3
+# Perforation Optimizer
 
-**Niger Delta Perforation & Hydraulic Fracturing Optimization Framework**
+This [PERD](https://perd.app) workflow screens perforation and cluster designs for one oil well. It adapts [PerfoSim Pro v3](https://github.com/warexxoft-alt/Perforation-Optimization) by warexxoft-alt, a Streamlit framework for perforation and hydraulic fracture design calibrated to Niger Delta wells. The original README is in [docs/UPSTREAM_README.md](docs/UPSTREAM_README.md), its changelog in [docs/UPSTREAM_CHANGELOG.md](docs/UPSTREAM_CHANGELOG.md), and the original code keeps its folders. The source of this workflow is public at [Mechtanium/perd-perforation-optimizer](https://github.com/Mechtanium/perd-perforation-optimizer).
 
-Real-data upload · Coupled physics simulation · Physics-Informed Neural
-Networks · Constrained NSGA-II multi-objective optimization · Rigorous
-statistical validation (k-fold/repeated/nested cross-validation, hypothesis
-testing, goodness-of-fit diagnostics) · 2D–9D interactive visualization ·
-600 DPI publication-quality export.
+## Method
 
----
+The design of a perforated completion has seven variables. These are the shot density, the phasing angle, the penetration depth, the hole diameter, the underbalance, the cluster spacing and the number of clusters. The workflow judges a design with fast analytic correlations from the original code.
 
-## What's new in v3
+- **Perforation skin.** The semianalytical model of Karakas and Tariq (SPE 18247) splits the skin of the perforations into a plane-flow part, a vertical convergence part and a wellbore part, $s_p = s_H + s_V + s_{wb}$. Damage, crushed-zone and non-Darcy skins are added to it.
+- **Inflow and decline.** A pseudo-steady radial Darcy model turns the total skin into a productivity index, and a hyperbolic Arps decline gives the recovery and the cash flow.
+- **Constraints.** Six constraints cover sand control, casing stress, the clearance between shots, the length of the cluster interval, a fluid divergence limit and a no-regret floor at the productivity of a reference completion.
+- **Search.** NSGA-II (Deb and others, 2002) with constrained domination (Deb, 2000) searches eight objectives at once. It maximises the productivity index, the recovery (EUR), the net present value (NPV) and the stimulated volume, and it minimises the skin, the cost, the fluid divergence index and the sand risk. An optional L-BFGS-B pass polishes eight designs of the final front.
+- **Surrogates.** Regressors learn a simulated answer, such as the productivity index, from eight well and perforation inputs of synthetic wells. The models are the ordinary least squares model, a blend of a random forest and gradient boosting, and Kriging (a Gaussian process).
 
-v3 is a full statistical, architectural, and UX rebuild of v2. A comprehensive
-audit of v2 turned up several critical, previously-invisible bugs — a fake
-PINN training loop that never updated its weights, an optimizer decode
-constant wrong by 14 orders of magnitude, an optimizer that documented six
-design constraints but implemented none of them, a perforation-skin model
-that didn't actually implement its own namesake correlation, and two
-"reservoir properties" in the synthetic data generator that were
-mathematically guaranteed to be constant regardless of input. All of these
-are fixed and covered by regression tests. See **[CHANGELOG.md](CHANGELOG.md)**
-for the complete, itemized list with before/after evidence.
+The correlations are simplified. They suit screening, comparison and teaching, and a completion engineer should review any design before field use.
 
-Headline additions:
+## Operations
 
-| Area | v2 | v3 |
-|---|---|---|
-| Cross-validation | 1 of 4 models, single split | All 4 models, k-fold **and** repeated k-fold, identical folds for valid paired comparisons |
-| Hypothesis testing | None anywhere in the codebase | t-tests, Wilcoxon, ANOVA, Friedman, Holm-corrected pairwise comparisons, correlation significance |
-| Goodness-of-fit | None | Shapiro-Wilk, Jarque-Bera, Kolmogorov-Smirnov, Durbin-Watson, Breusch-Pagan, NSE, Willmott's *d* |
-| Hyperparameter tuning | Fixed, hard-coded | RandomizedSearchCV (nested CV available); defaults retuned via repeated CV |
-| Perforation skin model | Did not implement its cited Karakas-Tariq correlation | Rebuilt & validated against a published worked numerical example |
-| PINN training | Loop never updated weights (fabricated loss curve) | Real Adam + analytic backprop, gradient-checked, early stopping |
-| NSGA-II constraints | Documented (6) but 0 implemented | All 6 implemented via constrained-domination (Deb 2000) |
-| Figures | Interactive Plotly only | + Matplotlib 600 DPI camera-ready export; 2D-9D views of *results* (ML predictions, Pareto front, sensitivity), not just raw data |
-| GUI | 1,110-line monolithic `app.py` | Modular `views/` package, native multipage nav, light/dark theme toggle, tooltips throughout |
-| Onboarding | None | In-app User Guide & Tutorial (walkthrough, glossary, FAQ, methodology) + a live getting-started checklist |
-| Export | None | Excel (formatted, multi-sheet), PDF report, Word report, figure ZIP, browser print view |
-| CI/CD | None | GitHub Actions (lint + test matrix + smoke test + Docker build), Dockerfile, 92 automated tests |
+| Operation | Purpose | Answer |
+| --- | --- | --- |
+| `skin` | Karakas and Tariq skin of one design, with the published worked example as default | JSON text |
+| `simulate` | Coupled simulation of one well with skin, inflow, decline and economics | JSON text with a 20-year rate forecast |
+| `optimize` | Constrained NSGA-II search with a random-search and a reference benchmark | A stream of generations, Pareto designs and benchmark rows |
+| `surrogates` | Surrogate models trained on synthetic or uploaded wells and scored on held-out wells | A stream of scores |
+| `evaluate_designs` | Objectives and constraint violation of a stream of designs | A stream with one row per design |
+| `rank_designs` | A stream of designs ranked by NPV, feasible designs first | CSV text |
 
-## Features
+The page runs the first four operations. It shows the convergence of the search, the benchmarks beside the best designs, the published skin example beside the computed one, and the held-out scores of the surrogates.
 
-- **Data**: synthetic Niger Delta well generator (calibrated distributions) or upload real data — LAS logs, Excel/CSV, Eclipse GRDECL grids, DICOM/JPEG/PNG core images.
-- **Simulation**: Karakas-Tariq perforation skin (validated against a published worked example), Darcy/Vogel IPR, Arps decline, Mohr-Coulomb sand-control, NPV/payback economics.
-- **HF Design**: PKN/KGD/Radial fracture geometry with an implicit (Brent's-method) length-time solve, integrated proppant pump schedule, G-function DFIT closure analysis with a genuine two-regime closure signature.
-- **ML & Statistical Lab**: OLS baseline (with full t-test/p-value coefficient table), Random-Forest+Gradient-Boosting ensemble, Gaussian-Process (Kriging) surrogate, and a from-scratch Physics-Informed Neural Network — all cross-validated, GOF-diagnosed, and statistically compared.
-- **NSGA-II Optimization**: 8 objectives, 6 real constraints, Monte-Carlo hypervolume tracking, memetic (local-search) refinement of the Pareto front.
-- **Statistical Validation Console**: a dedicated page for ad-hoc hypothesis tests, plus every GOF/significance report generated elsewhere in the app.
-- **2D–9D Visualization**: scatter → surface → parallel-coordinates/SPLOM over the raw dataset, ML predictions, the optimisation Pareto front, or sensitivity results.
-- **Export & Print Center**: one-click Excel/PDF/Word/ZIP bundles of every table and 600 DPI figure generated in the session, plus a browser-printable summary view.
-- **User Guide & Tutorial**: an in-app getting-started walkthrough, page-by-page reference, searchable glossary, plain-language statistics primer, FAQ, and citations — plus tooltips on every meaningful control throughout the app.
+## Input data
 
-## Architecture
+The workflow needs no upload. The reservoir inputs have defaults from the original code, and the surrogates train on synthetic wells. An own table of wells for the surrogates is a CSV file with the columns `spf`, `phasing`, `pen_depth_in`, `hole_dia_in`, `permeability_mD`, `net_pay_ft`, `initial_pressure_psi`, `oil_viscosity_cp` and the target column, which is `PI_stb_day_psi`, `S_total`, `EUR_MMbbl` or `NPV_MM`.
 
-```
-perfosim_pro_v3/
-├── app.py                     # Entry point: config, theme, sidebar, navigation
-├── config.py                  # All constants, defaults, benchmarks, theme tokens
-├── modules/
-│   ├── simulator.py           # Skin, flow, geomechanics, coupled well simulation
-│   ├── hf_design.py           # Fracture geometry, proppant, DFIT
-│   ├── optimizer.py           # Constrained NSGA-II + Pareto analysis
-│   ├── ml_engine.py           # PINN / Ensemble / Kriging / OLS + validation pipeline
-│   ├── stats_engine.py        # GOF tests, hypothesis tests, CIs, model comparison
-│   ├── analysis.py            # Performance metrics, benchmark t-tests, tabulation
-│   ├── data_gen.py            # Synthetic Niger Delta dataset generator
-│   ├── file_ingestion.py      # Multi-format real-data reader
-│   ├── plots.py               # Interactive Plotly figures (2D-9D + diagnostics)
-│   ├── pub_plots.py           # 600 DPI matplotlib publication figures
-│   └── report_export.py       # Excel / PDF / Word / ZIP export
-├── views/                     # One Streamlit page per module (render(ctx) function)
-├── tests/                     # 92 pytest tests incl. Streamlit AppTest smoke tests
-├── .github/workflows/         # CI (lint+test matrix+smoke+docker) & CD (image publish)
-├── Dockerfile, Makefile, pyproject.toml, requirements*.txt
-```
+## Data and terms
 
-## Installation & Running
+All data come from the code of the original repository. Its generator draws synthetic wells from distributions that its authors describe as calibrated to published Niger Delta studies, and its coupled simulator computes the answers. No field data are included. The synthetic wells carry no terms beyond the licence of the code.
 
-### Local (Python)
+## Results
 
-```bash
-pip install -r requirements.txt
-streamlit run app.py
-# or:  make run
-```
+### Reproduction of the published skin example
 
-### Docker
+The original validates its skin model against the worked example of Bell, Snider and Barker, "Perforating", SPE Monograph 16, section 13-7.2.1. The example has a wellbore radius of 0.328 ft, 2 shots per ft, holes of 0.5 in, a penetration of 8 in, 180 degree phasing and an anisotropy of $k_H/k_V = 10$.
 
-```bash
-docker build -t perfosim-pro .
-docker run --rm -p 8501:8501 perfosim-pro
-# or:  make docker-build && make docker-run
-```
+| Skin | Published | This workflow |
+| --- | --- | --- |
+| Plane-flow $s_H$ | -0.4 | -0.42 |
+| Vertical $s_V$ | 4.3 | 4.30 |
+| Wellbore $s_{wb}$ | 0.1 | 0.12 |
+| Perforation $s_p$ | 4.0 | 4.00 |
 
-### Streamlit Community Cloud
+The published values are rounded to one decimal, and the computed ones agree within that rounding.
 
-Point a new app at this repository's `app.py` — Community Cloud auto-installs
-from `requirements.txt` and auto-redeploys on every push to `main`.
+### NSGA-II against its benchmarks
 
-## Testing
+The search ran with the default reservoir and settings, 80 designs over 60 generations, for seeds 1, 2 and 3. The random search drew 4,880 designs, the number of evaluations of NSGA-II. The reference completion is the design of the no-regret constraint.
 
-```bash
-pip install -r requirements-dev.txt
-pytest tests/ -v                       # or: make test
-pytest tests/ --cov --cov-report=html  # or: make test-cov
-ruff check .                           # or: make lint
-```
+| Measure | NSGA-II | Random search | Reference design |
+| --- | --- | --- | --- |
+| Best feasible NPV, M$ | 138.6 | 135.4 to 136.5 | 97.8, infeasible |
+| Best feasible PI, STB/d/psi | 0.794 | 0.781 to 0.784 | 0.574 |
+| Lowest feasible skin | 2.97 | 3.11 to 3.16 | 7.08 |
+| Joint hypervolume | 0.15 to 0.17 | 0.23 to 0.27 | not applicable |
 
-The suite includes a numerical gradient check for the PINN's hand-written
-backpropagation, regression tests for every v2→v3 bug fix, known-answer
-statistical tests, and Streamlit `AppTest` smoke tests for every page in
-both its empty and fully-populated states.
+NSGA-II finds the best single designs, with an NPV about 2 % higher than the best random design and a far better result than the reference completion, which breaks the sand-control constraint. The gain over random search is small, because the analytic objectives are smooth and their best values often lie at the edges of the design ranges, where random designs also come close. The random search covers more of the objective space, as measured by the joint hypervolume on one common scale. NSGA-II keeps only 80 designs, while the non-dominated set of thousands of random designs is larger in eight objectives.
 
-## Statistical Methodology
+### Surrogates on held-out wells
 
-All hypothesis tests run at **α = 0.05** (configurable in `config.ALPHA`).
-Cross-validated model comparisons across 3+ models use a Friedman omnibus
-test followed by Holm-corrected pairwise paired t-tests (Demšar, 2006 —
-the standard approach for comparing learners across resampled folds).
-Regression GOF diagnostics follow Shapiro-Wilk/Jarque-Bera (normality),
-Durbin-Watson (autocorrelation), and Breusch-Pagan (heteroscedasticity).
-See the in-app **Statistical Validation Console** for full method notes and
-citations.
+The surrogates trained on 80 % of 500 synthetic wells and were scored on the other 20 %, for data seeds 1, 2 and 3. The held-out wells take no part in the fitting or the scaling. The table gives the R² on the held-out wells.
 
-## License
+| Model | PI | NPV |
+| --- | --- | --- |
+| Mean benchmark | -0.04 to 0.00 | -0.04 to 0.00 |
+| OLS linear model | 0.38 to 0.74 | -0.46 to 0.74 |
+| Random forest and boosting | -1.16 to 0.88 | -5.62 to 0.88 |
+| Kriging | 0.56 to 0.98 | -0.06 to 0.97 |
 
-Academic / research use. No warranty of fitness for field operational
-decisions — engineering results should be reviewed by a qualified
-petroleum/completions engineer before use in well design.
+Kriging is the best model on all seeds and targets except the NPV of data seed 2, where no model beats the mean benchmark. On the other two seeds it explains more than 93 % of the variance. Data seed 2 contains one well with a productivity index of 38 STB/d/psi, five times the 99th percentile. The boosting part of the blend extrapolates from it to similar held-out wells, and all models score poorly on that seed. The surrogates are thus useful within the bulk of the data and unreliable near rare extreme wells. The surrogates do not drive the NSGA-II search, which evaluates the analytic objectives directly.
+
+The numbers come from [docs/evidence.py](docs/evidence.py).
+
+## Differences from the original
+
+- **Scope.** The workflow serves the skin model, the single-well simulator, the NSGA-II search and three surrogate models. The Streamlit app, the file readers, the hydraulic fracture design, the statistics console, the figures and the report export stay in the repository unchanged but are not part of the workflow.
+- **PINN left out.** The physics term of the original PINN reads the input columns in a different order from the features it receives, so it penalises the network towards a meaningless target. The PINN therefore is not offered.
+- **Benchmarks.** The random search, the reference comparison, the joint hypervolume and the held-out mean benchmark are new.
+- **Skin at 0 degrees.** The original used the penetration as the effective wellbore radius at 0 degree phasing, while Karakas and Tariq use a quarter of it. The rework applies the published value. The optimiser never reaches 0 degrees.
+- **Phasing check.** The `skin` operation accepts only the six angles with published coefficients. The simulator still takes the nearest angle, as in the original.
+- **Tests.** The original tests of the method run in `tests/upstream/`. Its tests of the Streamlit app and the Plotly figures moved to `docs/upstream_tests/`, because the workflow does not install those packages.
+
+## Limits
+
+- The sand risk of the single-well simulator often reaches its cap of 5, because its critical drawdown formula returns zero for common stress states. The optimiser uses a separate sand risk formula that depends on the design.
+- The number of clusters is a continuous variable in the search, and the stage count follows from it.
+- Several correlations, such as the cleanup efficiency, the fluid divergence index and the cost model, are simple forms chosen by the original authors and not calibrated to field data.
+
+## Credits and licence
+
+PerfoSim Pro v3 is the work of warexxoft-alt, published at [github.com/warexxoft-alt/Perforation-Optimization](https://github.com/warexxoft-alt/Perforation-Optimization) under the GNU General Public License version 2. This workflow is a derivative work and is released under the same licence, in the [LICENSE](LICENSE) file. The workflow runs as a hosted service, and its complete source is public at [Mechtanium/perd-perforation-optimizer](https://github.com/Mechtanium/perd-perforation-optimizer). The original README states academic and research use and no warranty for field decisions, and the same caution applies here.

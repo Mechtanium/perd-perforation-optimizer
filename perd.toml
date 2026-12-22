@@ -1,0 +1,17 @@
+# PERD's build and Store settings for this workflow.
+# Guide: https://perd.app/docs/workflows/publishing/#compute-class-perdtoml
+
+[compute]
+# small is 2 vCPU and 8 GiB. The main operation, optimize with its defaults of
+# 80 designs over 60 generations, local refinement and the random-search
+# benchmark, took 15 to 22 s on one core and peaked at 120 MB. Training the
+# three surrogates on 500 wells took under 5 s, and the whole process peaked
+# at 250 MB. Nothing here uses a GPU or more than one core for long.
+class = "small"
+
+[workflow]
+summary = "Screening of perforation and cluster designs for one well with Karakas and Tariq skin, analytic inflow and economics, a constrained NSGA-II search against a random-search benchmark, and surrogate models scored on held-out synthetic wells."
+tags = ["perforation", "completion", "nsga-ii", "multi-objective", "skin", "surrogate-model", "kriging", "optimization"]
+category = "Production"
+license = "GPL-2.0"
+homepage = "https://github.com/Mechtanium/perd-perforation-optimizer"
