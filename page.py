@@ -167,9 +167,8 @@ with sur_tab:
     target = a.selectbox("Target", list(po.TARGETS), key="target")
     n_wells = b.number_input("Synthetic wells", 50, 5000, 500, 50, key="n_wells")
     data_seed = c.number_input("Data seed", 0, 2**31 - 1, 1, 1, key="data_seed")
-    upload = pl.file_uploader("Own wells (optional CSV)", type=["csv"], key="wells_csv", help="Columns spf, phasing, pen_depth_in, hole_dia_in, permeability_mD, net_pay_ft, initial_pressure_psi, oil_viscosity_cp and the target.")
-    table = upload.read().decode("utf-8", errors="replace") if upload is not None else ""
-    mrun = pl.button("Train and score", callable=surrogates, kwargs={"table": table, "n_wells": n_wells, "data_seed": data_seed, "target": target, "seed": seed % 100000}, key="surrogates")
+    data = pl.get_data("Own wells (optional)", type="json", key="data", help="A list of records with the fields spf, phasing, pen_depth_in, hole_dia_in, permeability_mD, net_pay_ft, initial_pressure_psi, oil_viscosity_cp and the target, one per well. tools/to_json.py in the workflow's repository makes one from a CSV file.")
+    mrun = pl.button("Train and score", callable=surrogates, kwargs={**({} if data is None else {"data": data}), "n_wells": n_wells, "data_seed": data_seed, "target": target, "seed": seed % 100000}, key="surrogates")
     run_line(mrun, "Training on 500 wells takes about 10 seconds. Kriging grows with the cube of the well count.")
     pl.feed(mrun, fields=[6, 2, 3, 4, 5], labels=["Model", "R² held out", "RMSE", "MAE", "Seconds"], where=(0, "score"), height=200, key="scores", empty="The scores appear after the training.")
     pl.caption("On 500 synthetic wells and three data seeds, Kriging reached a held-out R² of 0.56 to 0.98 for the productivity index, the forest and boosting blend 0.87 to 0.88 on two seeds and below zero on the third, the linear model 0.38 to 0.74 and the mean benchmark about 0. Rare wells with very high productivity explain the spread.")

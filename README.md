@@ -29,7 +29,11 @@ The page runs the first four operations. It shows the convergence of the search,
 
 ## Input data
 
-The workflow needs no upload. The reservoir inputs have defaults from the original code, and the surrogates train on synthetic wells. An own table of wells for the surrogates is a CSV file with the columns `spf`, `phasing`, `pen_depth_in`, `hole_dia_in`, `permeability_mD`, `net_pay_ft`, `initial_pressure_psi`, `oil_viscosity_cp` and the target column, which is `PI_stb_day_psi`, `S_total`, `EUR_MMbbl` or `NPV_MM`.
+The workflow needs no file. The reservoir inputs have defaults from the original code, and the surrogates train on synthetic wells. An own table of wells for the surrogates has the columns `spf`, `phasing`, `pen_depth_in`, `hole_dia_in`, `permeability_mD`, `net_pay_ft`, `initial_pressure_psi`, `oil_viscosity_cp` and the target column, which is `PI_stb_day_psi`, `S_total`, `EUR_MMbbl` or `NPV_MM`.
+
+## A file of your own
+
+On the tab of the surrogates, press **Own wells**. The button offers the JSON files of PERD's file manager, and the operations read the chosen one themselves. A file is a list of records with the names of the columns above, such as `[{"spf": 6, "phasing": 60, "pen_depth_in": 14.0, ...}]`. `python tools/to_json.py table.csv` turns a CSV file into one. In a call from Python, pass a connected file as `data`, or CSV text as `table`.
 
 ## Data and terms
 

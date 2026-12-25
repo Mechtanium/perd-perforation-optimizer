@@ -21,9 +21,10 @@ import json
 import threading
 from typing import Any, AsyncIterator, Callable, Iterator
 
-from perd_worker import WorkflowStreamInput, WorkflowStreamOutput, workflow
+from perd_worker import WorkflowData, WorkflowStreamInput, WorkflowStreamOutput, workflow
 
 import perforation_optimizer as po
+from user_files import table_of
 
 DEFAULTS = {name: default for name, (default, _, _) in po.RESERVOIR.items()}
 
@@ -201,6 +202,7 @@ async def surrogates(
     models: str = "linear,ensemble,kriging",
     test_fraction: float = 0.2,
     seed: int = 1,
+    data: WorkflowData = None,
 ) -> WorkflowStreamOutput[str, int, float, float, float, float, str]:
     """Train surrogate regressors on wells and score them on held-out wells.
 
@@ -214,7 +216,10 @@ async def surrogates(
 
     The answers are ``("data", wells, held-out wells, target mean, target spread, 0, target)``
     first and then ``("score", rank, R2, RMSE, MAE, seconds, model)``, one per model.
+
+    ``data`` is a file with the same columns from PERD's file manager and takes the place of ``table``.
     """
+    table = await asyncio.to_thread(table_of, table, data)
     chosen = tuple(m.strip() for m in models.split(",") if m.strip())
     if not chosen or set(chosen) - set(po.MODELS):
         raise ValueError(f"models must be a comma-separated choice of {', '.join(po.MODELS)}, not {models!r}.")
